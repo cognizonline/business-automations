@@ -4,9 +4,11 @@
 
 Prepare a quote, check overdue invoices or turn a WhatsApp message into a job card. All five tools work in your browser with fictional examples. You can start on your phone without a GitHub account, coding experience or an AI subscription.
 
+These are practice tools you run by hand. You enter or paste the details, the tool does the checking or the sums, and you decide what to send. Nothing runs on a schedule, and nothing is connected to your WhatsApp, email or bank. [Learn how to automate the same jobs](#build-the-workflow-behind-the-tool).
+
 [![The Cogniz playground with five tool tabs, job details and a quote preview](docs/playground-preview.png)](https://cognizonline.github.io/business-automations/)
 
-## Start here if you came from TikTok
+## Start here
 
 **Five invoices add up to R18,700. Who actually needs a reminder today?**
 
@@ -36,6 +38,8 @@ Tap the tool name to open it immediately. The ZIP files are optional desktop dow
 | [WhatsApp assistant](https://cognizonline.github.io/business-automations/#enquiry) | Select **Example · Afrikaans**. Turn Johan’s message into a job card and see which question to ask next. | [WhatsApp ZIP](https://cognizonline.github.io/business-automations/packs/cogniz-enquiry.zip) |
 | [Receipt extractor](https://cognizonline.github.io/business-automations/#receipts) | Add the sample expense and load it again. Check that the tool catches the duplicate. | [Receipt ZIP](https://cognizonline.github.io/business-automations/packs/cogniz-receipts.zip) |
 | [Lost-lead finder](https://cognizonline.github.io/business-automations/#leads) | Change **Days without contact** from 3 to 7. Check which lead still needs a follow-up. | [Lead ZIP](https://cognizonline.github.io/business-automations/packs/cogniz-leads.zip) |
+
+The businesses and customers in the examples are made up. The quote tool uses **Fixit Plumbing**, a plumber. If you take the Cogniz course you’ll practise with **Fixit Repairs**, an appliance repair shop. They’re two different made-up businesses.
 
 ## Get help from ChatGPT or Claude
 
@@ -77,5 +81,9 @@ Each skill is a set of instructions for an assistant. You can read it here, past
 Watch the free Cogniz builds for the [invoice chaser](https://build.cogniz.online/?cogniz_courses=1&view=demo&demo=invoice-chaser&utm_source=github&utm_medium=referral&utm_campaign=business_automations) and [quote generator](https://build.cogniz.online/?cogniz_courses=1&view=demo&demo=quote-generator&utm_source=github&utm_medium=referral&utm_campaign=business_automations).
 
 If you want these checks to run every day, [Automation Basics](https://build.cogniz.online/?cogniz_courses=1&view=course&course=automation-basics&utm_source=github&utm_medium=referral&utm_campaign=business_automations) teaches you to connect data in Make, schedule runs, test exceptions and keep a person in control of approvals. [Explore Cogniz courses and membership](https://build.cogniz.online/?utm_source=github&utm_medium=referral&utm_campaign=business_automations#price).
+
+## Licence
+
+The code is free to use, change and share under the [MIT licence](LICENSE). The [receipt scanner](assets/ocr/README.md), [font](dist/assets/dm-sans-license.txt) and [icons](dist/assets/lucide-license.txt) are made by others and keep their own licences. The Cogniz name and logo aren’t part of the licence, so please use your own name on your version.
 
 Built by [Cogniz](https://build.cogniz.online/) in South Africa.
