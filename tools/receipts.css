@@ -1,0 +1,139 @@
+.rc-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 88px;
+  padding: 14px;
+  border: 1.5px dashed #acc2eb;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--blue);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.rc-drop:hover,
+.rc-drop.rc-over {
+  border-color: var(--blue);
+  background: #eff5ff;
+}
+.rc-drop > svg {
+  flex: none;
+}
+.rc-drop strong {
+  font-size: 14px;
+}
+.rc-drop span span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.rc-photo summary {
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rc-photo img {
+  width: 100%;
+  margin-top: 12px;
+  display: block;
+  max-height: 480px;
+  object-fit: contain;
+  background: #f6f7fa;
+}
+.field textarea.rc-slip {
+  display: block;
+  min-height: 250px;
+  padding: 16px 18px;
+  color: var(--ink);
+  background: #fafbfc;
+  font:
+    500 14px/1.35 "Cascadia Code",
+    ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    "Liberation Mono",
+    monospace;
+  tab-size: 3;
+  white-space: pre-wrap;
+  resize: vertical;
+}
+.rc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.rc-grid input {
+  min-width: 0;
+  width: 100%;
+}
+.rc-review {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  gap: 12px;
+}
+.rc-review .hint {
+  max-width: 280px;
+}
+.rc-check:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rc-check svg {
+  flex: none;
+}
+.rc-list {
+  margin-top: 24px;
+}
+.rc-list td {
+  white-space: nowrap;
+}
+.rc-list td:nth-child(2) {
+  max-width: 280px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rc-list .money {
+  text-align: right;
+}
+.rc-list th:nth-child(5),
+.rc-list th:nth-child(6) {
+  text-align: right;
+}
+@media (min-width: 851px) {
+  .field textarea.rc-slip {
+    min-height: 306px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+}
+@media (max-width: 540px) {
+  .rc-grid {
+    gap: 12px;
+  }
+  .field textarea.rc-slip {
+    font-size: 13px;
+    padding: 12px;
+  }
+  .rc-drop {
+    padding: 10px;
+    gap: 10px;
+  }
+  .rc-review .hint {
+    max-width: none;
+  }
+  .rc-review .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+@media (max-width: 370px) {
+  .rc-grid {
+    grid-template-columns: 1fr;
+  }
+}

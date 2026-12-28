@@ -1,0 +1,112 @@
+.enq select {
+  width: auto;
+  max-width: 100%;
+  font-size: 0.875rem;
+  padding-block: 7px;
+  min-height: 36px;
+}
+.enq p,
+.enq h3 {
+  margin: 0;
+}
+.enq h3 {
+  font-size: 1rem;
+  color: var(--ink);
+}
+.enq [hidden] {
+  display: none;
+}
+.enq .enq-label {
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+.enq #enq-source {
+  min-height: 8rem;
+  margin-top: -6px;
+  line-height: 1.5;
+}
+.enq #enq-source,
+.enq [data-enq="reply"],
+.enq [data-card] {
+  max-height: 21rem;
+  field-sizing: content;
+}
+.enq [data-card="problem"] {
+  min-height: 6rem;
+}
+.enq [data-card="availability"] {
+  min-height: 45px;
+}
+.enq .enq-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.enq .enq-preview {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.enq [data-enq="reply"] {
+  min-height: 6.5rem;
+  border: 1px solid #c7e7d4;
+  resize: vertical;
+  padding: 14px 16px;
+  border-radius: 4px 15px 15px;
+  background: #ebf8f0;
+  color: #184d3b;
+  line-height: 1.55;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+.enq .enq-preview .btn,
+.enq .enq-ai .btn {
+  align-self: flex-start;
+  justify-self: start;
+}
+.enq .enq-ai {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.enq .enq-ai summary {
+  cursor: pointer;
+  font-size: 0.89rem;
+  font-weight: 650;
+  color: var(--blue);
+}
+.enq .enq-ai summary svg {
+  vertical-align: -0.2em;
+  margin-inline: 3px;
+}
+.enq .enq-ai summary span {
+  font-weight: 400;
+}
+.enq .enq-ai > div {
+  margin-top: 12px;
+}
+.enq .enq-review {
+  display: block;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.enq .enq-review ul {
+  margin: 0.25rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+.enq .enq-review[hidden] {
+  display: none;
+}
+@media (max-width: 500px) {
+  .enq .enq-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .enq select {
+    font-size: 0.84rem;
+  }
+  .enq #enq-source {
+    min-height: 13rem;
+  }
+  .enq [data-enq="draft-heading"] {
+    scroll-margin-top: 45px;
+  }
+}

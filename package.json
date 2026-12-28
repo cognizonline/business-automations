@@ -1,0 +1,20 @@
+{
+  "name": "cogniz-business-automations",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "review": "node scripts/review.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.0",
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "lucide-static": "^1.96.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}

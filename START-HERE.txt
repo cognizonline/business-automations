@@ -1,0 +1,23 @@
+COGNIZ  /  BUSINESS AUTOMATIONS
+
+Try it online at https://cognizonline.github.io/business-automations/
+Start the invoice challenge at https://cognizonline.github.io/business-automations/challenge/
+
+To run the tools on your computer, follow these steps.
+
+1. For a ZIP, open Downloads. On Windows, right-click the ZIP, choose Extract All, then Extract. On Mac, double-click the ZIP in Finder.
+2. Open the dist folder. Double-click index.html and choose your browser.
+3. The playground opens on Quotes. Choose a tool in the row below the page title. Select Try a challenge to work with fictional data.
+4. Select Use with my AI, then Guide me step by step. Copy the prompt and paste it into a new ChatGPT, Claude or other AI chat. Say what you see on screen. You choose what to share.
+
+To test a result, use Check an example in a fresh chat. Open practice copy keeps your work in the original tab. For quotes and WhatsApp, copy the answer from the opening { through the closing } and select Go to answer box. If copying fails, use Compare without pasting under the answer box. For the other three tools, compare the figures or names directly.
+
+If you downloaded only cogniz-playground.html, open that file directly. All five tools and the receipt scanner are inside. No terminal, server, installation or API key is needed.
+
+For just one tool, extract its ZIP from dist/packs. Double-click the index.html in that extracted folder. ASK-MY-AI.txt contains a ready-made help prompt. TRY-THIS-EXAMPLE.txt contains a separate practice exercise you can paste into chat.
+
+If the tool will not open, copy this into your AI chat
+
+I’m trying to use the Cogniz business automation playground. Please ask whether I have the all-in-one HTML, a ZIP or the extracted files, and whether I’m on Windows, Mac or a phone. Guide me one step at a time. The desktop version runs in a browser. I can open cogniz-playground.html by itself, dist/index.html for the full project, or index.html for one extracted tool. I don’t need to install anything or run commands. Help me find the right file and check a fictional example. Ask what I see instead of assuming you can see my screen. Never ask for passwords, real customer information or access to my accounts.
+
+Save your output before refreshing or closing the page. The tools use local rules. Check figures, decisions and drafts before acting. No messages or payments are sent by the tools.

@@ -1,0 +1,10 @@
+.reg-invoice .reg-extra {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.reg-invoice .reg-extra .btn {
+  color: var(--green);
+}
+.reg-invoice .reg-summary b {
+  font-size: clamp(20px, 2vw, 27px);
+}

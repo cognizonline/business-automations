@@ -1,0 +1,14 @@
+.reg-leads .reg-summary > div:first-child {
+  background: var(--soft);
+  color: var(--blue);
+}
+.reg-leads .reg-summary > div:last-child {
+  background: var(--canvas);
+  color: var(--ink);
+}
+.reg-leads .reg-filters .field {
+  flex: 1 1 135px;
+}
+.reg-leads .reg-list {
+  max-height: 438px;
+}
