@@ -7,10 +7,14 @@ To run the tools on your computer, follow these steps.
 
 1. For a ZIP, open Downloads. On Windows, right-click the ZIP, choose Extract All, then Extract. On Mac, double-click the ZIP in Finder.
 2. Open the dist folder. Double-click index.html and choose your browser.
-3. The playground opens on Quotes. Choose a tool in the row below the page title. Select Try a challenge to work with fictional data.
-4. Select Use with my AI, then Guide me step by step. Copy the prompt and paste it into a new ChatGPT, Claude or other AI chat. Say what you see on screen. You choose what to share.
+3. The playground opens on Quotes. Choose a tool in the row below the page title. Select Try a demo to work with fictional data.
+4. Select Connect my AI, then Guide me step by step. Copy the prompt and paste it into a new ChatGPT, Claude or other AI chat. Say what you see on screen. You choose what to share.
 
 To test a result, use Check an example in a fresh chat. Open practice copy keeps your work in the original tab. For quotes and WhatsApp, copy the answer from the opening { through the closing } and select Go to answer box. If copying fails, use Compare without pasting under the answer box. For the other three tools, compare the figures or names directly.
+
+For your own records, exit practice. Choose Use for my business. Select an industry, check the settings, then create a workspace. Add prices in Quotes. Start with one invoice, one lead, a single message or one receipt. Verify each result before adding more records.
+
+Save on this device keeps the profile in this browser. Anyone using that browser profile can open it. This session only clears when you close or refresh the tab. Download backup saves your records as a readable JSON file. Keep it private. To move the records, choose Use for my business and Restore backup in the other copy. Never paste a backup into an AI chat.
 
 If you downloaded only cogniz-playground.html, open that file directly. All five tools and the receipt scanner are inside. No terminal, server, installation or API key is needed.
 

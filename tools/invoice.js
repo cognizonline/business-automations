@@ -1,4 +1,4 @@
-import { age, cleanText, mountRegister, shiftDate, todaySA } from "./register.js";
+import { age, cleanText, mountRegister, registerColumns, shiftDate, todaySA } from "./register.js";
 
 const today = todaySA();
 const date = (days) => shiftDate(today, days);
@@ -225,13 +225,63 @@ function total(rows) {
   return rows.reduce((sum, row) => sum + (row.counted ? Math.round(row.amount * 100) : 0), 0) / 100;
 }
 
+function validateInvoice(entry, asOf) {
+  if (!entry.invoice_no || !entry.client) throw Error("Enter an invoice number and a customer.");
+  const amount = rand(entry.amount);
+  if (amount === null || (amount === 0 && !paid.has(norm(entry.status))))
+    throw Error(
+      "Enter a positive rand balance with up to two decimals. Only paid invoices may have a zero balance.",
+    );
+  if (age(entry.due_date, asOf) === null) throw Error("Choose a valid due date.");
+  if (entry.promise_date && age(entry.promise_date, asOf) === null)
+    throw Error("Check the promised payment date.");
+  const sent = age(entry.last_reminder, asOf);
+  if (entry.last_reminder && (sent === null || sent < 0))
+    throw Error("The last reminder must be on or before the review date.");
+  if (!/^[0-3]$/.test(entry.stage_sent || "0")) throw Error("Select the last reminder stage.");
+}
+
 export const invoiceSpec = {
+  label: "invoice",
+  blankHint: "Add a verified balance, or import a spreadsheet from your accounting system.",
+  fields: [
+    ["invoice_no", "Invoice number", "text", true],
+    ["client", "Customer name", "text", true],
+    ["amount", "Current balance (R)", "text", true],
+    ["due_date", "Due date", "date", true],
+    [
+      "status",
+      "Invoice status",
+      [
+        ["unpaid", "Unpaid"],
+        ["paid", "Paid"],
+        ["disputed", "Disputed / on hold"],
+      ],
+      true,
+    ],
+    ["email", "Customer email", "email"],
+    ["promise_date", "Payment promised by", "date"],
+    ["last_reminder", "Last reminder", "date"],
+    [
+      "stage_sent",
+      "Last stage sent",
+      [
+        ["0", "None"],
+        ["1", "Friendly"],
+        ["2", "Second"],
+        ["3", "Final"],
+      ],
+    ],
+  ],
+  validate: validateInvoice,
+  entryHint:
+    "Check the bank first. If partly paid, enter only the verified balance still owing. Leave dates blank if no reminder or promise has been made.",
   id: "invoice",
   title: "Invoice register",
   draftTitle: "Reminder draft",
   noun: "invoices",
   sampleCSV,
-  required: [["invoice_no"], ["client"], ["amount"], ["due_date"], ["status"]],
+  required: registerColumns.invoice,
   aliases: {
     invoice: "invoice_no",
     invoice_id: "invoice_no",

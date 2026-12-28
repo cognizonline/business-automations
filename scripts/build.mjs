@@ -4,6 +4,7 @@ import { readFileSync as read, writeFileSync as save, mkdirSync, readdirSync } f
 import { resolve, dirname } from "node:path";
 import { catalog, url } from "../catalog.js";
 import { guide, coach } from "../guide.js";
+import { directions, aiSteps } from "../templates.js";
 import { fileURLToPath } from "node:url";
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const text = (path) => read(path, "utf8");
@@ -17,6 +18,7 @@ for (const id of ids)
   tools[id] = { module: await import("../tools/" + id + ".js"), skill: text("skills/" + id + "/SKILL.md") };
 const font = "node_modules/@fontsource-variable/dm-sans/";
 const base = {
+  "assets/cogniz-license.txt": read("LICENSE"),
   "assets/mark.svg": read("assets/mark.svg"),
   "assets/sans.woff2": read(font + "files/dm-sans-latin-wght-normal.woff2"),
   "assets/dm-sans-license.txt": read(font + "LICENSE"),
@@ -81,7 +83,7 @@ function publicPage(challenge = false) {
     : "Five free business tools | Cogniz Automation Playground";
   const description = challenge
     ? "Try the R18,700 invoice challenge. Check who has paid, who needs a reminder and when to stop."
-    : "Build a quote, check invoices, turn a WhatsApp message into a job card, read a receipt or find a missed follow-up. Try all five with sample data.";
+    : "Create quotes, check invoices, turn WhatsApp messages into job cards, read receipts and follow up leads. Use your own records or try the examples for free.";
   const address = site + (challenge ? "challenge/" : "");
   return html
     .replace(
@@ -127,7 +129,9 @@ const html = `<!DOCTYPE html>
 async function bundle(keys) {
   const register = keys.some((x) => ["invoice", "leads"].includes(x));
   const src = [...(register ? ["register"] : []), ...keys];
-  const literals = ["app.js", "catalog.js", ...src.map((n) => "tools/" + n + ".js")].map(text).join("\n");
+  const literals = ["app.js", "catalog.js", "business.js", ...src.map((n) => "tools/" + n + ".js")]
+    .map(text)
+    .join("\n");
   const candidates = new Set(Array.from(literals.matchAll(/['"]([a-z][a-z0-9-]*)['"]/g), (m) => m[1]));
   const icons = {};
   for (const name of readdirSync("node_modules/lucide-static/icons")) {
@@ -148,7 +152,7 @@ async function bundle(keys) {
     format: "iife",
     target: "es2022",
   });
-  const css = ["app.css", ...src.map((n) => "tools/" + n + ".css")].map(text).join("\n");
+  const css = ["app.css", "business.css", ...src.map((n) => "tools/" + n + ".css")].map(text).join("\n");
   return {
     ...base,
     ...(keys.includes("receipts") ? ocr : {}),
@@ -179,15 +183,17 @@ for (const id of ids) {
 
 2. ${guide[id].start}
 
-3. ${guide[id].next}
+3. For your own records choose Use for my business. Choose an industry and check your settings.
+   ${directions[id]}
+
+4. Use My business to manage profiles. Save on this device stores records in this browser. Anyone using the same browser profile can open them. This session only loses its data when you refresh or leave. Download backup creates a readable JSON file. Keep it private. Restore backup opens a separate copy.
 
 Want help from ChatGPT, Claude or another chat assistant?
 
-Copy the text from ASK-MY-AI.txt into a new chat. Follow one step at a time.
-To compare the tool with your AI, paste TRY-THIS-EXAMPLE.txt in a separate chat.
+Use Connect my AI for help with your business. ${aiSteps[id]}
+For help with setup, copy ASK-MY-AI.txt into a new chat.
+For a fictional exercise in demo mode, paste TRY-THIS-EXAMPLE.txt in a separate chat.
 ${guide[id].use}
-
-${guide[id].action}
 
 Your browser does not send your work anywhere. Your chat service receives what you paste into it. Remove private details first. Save the result before closing or refreshing this tab.`,
   );
@@ -220,9 +226,9 @@ ${c.goal}
 1. Extract this ZIP. Open index.html in a desktop browser. All work, including photo recognition for receipts, runs locally without installation.
 2. ${guide[id].start}
 3. ${guide[id].next}
-4. Try your own inputs. Save what you need before refreshing. Nothing is sent automatically.
-${id === "quote" ? "\nUse Rates & settings to set your own business, VAT and validity. Edit a copy of rates.csv and import it. Keep the column order and unique uppercase codes. Use decimals without currency signs. CALL and EMRG have special meanings. If you change businesses, use manual item selection or the AI prompt.\n" : ""}
-${id === "leads" || id === "invoice" ? "\nUse a copy of your records. Match example.csv and keep dates in YYYY-MM-DD form. Export the updated CSV before closing. An old download may have stale example dates. Load example in the interface to restart with current dates.\n" : ""}
+4. Select **Use for my business** for a clean workspace. Choose whether to save locally. Download a private backup before changing browser or device. **Connect my AI** offers a prompt for your industry. Nothing is sent automatically.
+${id === "quote" ? "\nUse My business → Edit profile to set your VAT and quote validity. Enter rates under Rates & settings or import your own CSV. The included rates.csv contains fictional plumbing prices. Keep the column order and unique uppercase codes. Use decimals without currency signs. CALL and EMRG have special meanings. If you change businesses, use manual item selection or the AI prompt.\n" : ""}
+${id === "leads" || id === "invoice" ? "\nUse Import CSV → Blank CSV for the layout. Copy your records and use YYYY-MM-DD dates. Check the statuses and permission to contact. Keep the example file for demo mode.\n" : ""}
 ## Use with your AI
 
 Paste ASK-MY-AI.txt into your preferred chat assistant for guided setup. Use TRY-THIS-EXAMPLE.txt for a fictional check. ${guide[id].use}
@@ -239,7 +245,7 @@ ${c.learn}
 
 [${c.link}](${url(id, "demo", "tool_pack")}) • [Explore the course](${url(id, "course", "tool_pack")})
 
-Example records are fictional. Use the bundled third-party components under their included licences.
+Example records are fictional. See assets/cogniz-license.txt for the code licence. The bundled third-party components keep their own licences.
 `,
   );
   const bytes = zipSync(files, { level: 6 });

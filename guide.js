@@ -1,4 +1,5 @@
 import { catalog } from "./catalog.js";
+import { directions, aiSteps } from "./templates.js";
 
 const registerImport =
   "Save Updated CSV for the records and Review list for edited drafts before changing data. Open Import CSV → Sample CSV for the layout. Choose file or paste the header and rows, then select Use these records.";
@@ -79,14 +80,14 @@ Use only the route that fits my answer. If already open, skip file setup. On a c
 
 On Automation playground, Job details and Quote preview are the normal starting screen. Close the AI help box with its X if necessary. In the row of five tabs below the title, select “${name}” (“${short}” on narrow screens). The single-tool ZIP skips those tabs. Confirm I see “${heading}”. No second download needed.
 
-Before any exercise ask whether my own work is open. If yes or unsure, leave it untouched. Use “Use with my AI” → “Open practice copy” to open fresh examples in a separate tab. Never tell me to load examples, change statuses or replace my own data to practise. Verify the relevant sample before making changes. If in a practice copy, return to the original tab before using real data.
+Before any exercise ask whether my own work is open. If yes or unsure, leave it untouched. If I see “Business workspace”, choose “Try a demo” first. Otherwise use “Connect my AI” → “Open practice copy” for a separate tab. Never tell me to load examples, change statuses or replace my own data to practise. Verify the relevant sample before making changes. If in a practice copy, return to the original tab before using real data.
 
 I perform the actions. Do not assume you can access my files or screen. The HTML works offline without software installation, coding, a server, a password or an API key. Anything I paste in this chat goes to the chat service. Keep my customer and financial data private. Ask only for made-up examples or redacted error messages. Never send messages or change accounts. If a control is missing ask what I see.
 
 If I only have chat, ask for the fictional exercise from TRY-THIS-EXAMPLE.txt or offer to make up a similar case. You cannot see the other files in my download unless I share them. Walk through the result and say what would still need to be checked locally. Do not claim to have run the tool. Save the setup steps for when I have a computer.
 
 Ask me to predict or read the sample result before explaining it. Use these checks one at a time. ${g.start}
-Only when I want to use my own data, help me adapt it. ${g.next}
-For optional AI help, follow these steps. ${g.action}
+For an example in the demo, use this guidance. ${g.action}
+For real work, exit practice and choose “Use for my business” or “Return to my business”. Help me choose an industry and check the settings and storage choice. ${directions[id]} ${aiSteps[id]} Do not mix a demo with business records. Check the backup before changing devices.
 Finish by checking the result together and reminding me to save a copy before I close the page.`;
 }

@@ -78,3 +78,17 @@ export function download(filename, content, type = "text/plain;charset=utf-8") {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
+
+// Compare parsed backup data to a tool's normalised snapshot. Object key order
+// is immaterial, but missing properties, extra fields and reordered rows matter.
+export function sameData(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && a.length !== b.length) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameData(a[key], b[key]))
+  );
+}

@@ -1,6 +1,73 @@
 .reg-shell [hidden] {
   display: none !important;
 }
+.reg-shell .panel-head {
+  flex-wrap: wrap;
+}
+.reg-welcome {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 22px;
+  display: grid;
+  gap: 10px;
+  line-height: 1.5;
+}
+.reg-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.reg-fields .reg-span {
+  grid-column: 1 / -1;
+}
+.reg-fields input[type="date"] {
+  min-width: 0;
+  width: 100%;
+}
+.reg-none {
+  padding: 20px;
+  text-align: center;
+}
+.reg-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.reg-check input {
+  margin-top: 3px;
+}
+.reg-detail [data-reg="edit"] {
+  margin-top: 10px;
+}
+.reg-ai {
+  padding: 12px 15px;
+  background: var(--soft);
+  border-radius: 10px;
+  max-width: 100%;
+}
+.reg-shell .btn {
+  max-width: 100%;
+}
+.reg-shell .reg-form {
+  min-width: 0;
+}
+.reg-shell .reg-welcome p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .reg-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reg-shell .panel-head .row {
+    gap: 6px;
+  }
+  .reg-shell .panel-head .btn.small {
+    padding-inline: 9px;
+  }
+  .reg-shell .reg-check {
+    font-size: 13px;
+  }
+}
 .reg-filters {
   display: flex;
   flex-wrap: wrap;

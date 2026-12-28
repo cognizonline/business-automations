@@ -137,3 +137,50 @@
     grid-template-columns: 1fr;
   }
 }
+
+.rc-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 14px;
+}
+.rc-filter .field,
+.rc-filter :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+.rc-ai {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.rc-ai .row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  font-size: 14px;
+  cursor: pointer;
+}
+.rc-ai [data-amounts] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.rc-ai [data-prompt] {
+  justify-self: start;
+}
+.rc-list [data-sum] {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.rc-filter ~ .table-scroll :is(td:nth-child(3), td:nth-child(4)) {
+  max-width: 200px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .rc-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rc-filter ~ .spread [data-sum] {
+    text-align: left;
+  }
+}

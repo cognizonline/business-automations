@@ -306,6 +306,7 @@ textarea::placeholder {
   font-variant-numeric: tabular-nums;
 }
 .table-scroll {
+  position: relative;
   overflow-x: auto;
 }
 table {

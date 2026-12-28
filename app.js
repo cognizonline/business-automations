@@ -1,3 +1,4 @@
+import { businessController } from "./business.js";
 import { guide, coach } from "./guide.js";
 import * as shared from "./shared.js";
 import { catalog, url } from "./catalog.js";
@@ -19,6 +20,8 @@ export function start(tools, icons) {
   let current,
     timer,
     practising = !single && (params.get("challenge") ?? (entry ? "1" : "0")) === "1";
+  let work = {},
+    unmount = {};
   const originals = {},
     trials = {},
     completed = new Set();
@@ -62,6 +65,7 @@ export function start(tools, icons) {
     }
   }
   function modal(title, markup) {
+    dialog.classList.remove("business-dialog");
     document.body.append($("#toast"));
     dialog.innerHTML = `<div class="panel-head"><h2 id="modal-name">${title}</h2><button type="button" class="icon-btn" aria-label="Close dialog" data-close>${icon("x")}</button></div><div class="panel-body stack">${markup}</div>`;
     if (!dialog.open) dialog.showModal();
@@ -78,6 +82,7 @@ export function start(tools, icons) {
   };
   const toolIcon = (id) => `<span class="tool-icon ${id}">${icon(catalog[id].icon, 21)}</span>`;
   function skill(id = current) {
+    if (business.open && !practising) return business.skill(id);
     const text = tools[id].skill,
       g = guide[id],
       title = catalog[id].name;
@@ -119,15 +124,16 @@ export function start(tools, icons) {
   function packs() {
     modal(
       "Free tool packs",
-      `<p><b>On a computer</b>, save the HTML file and double-click it to open in a browser. All five tools work offline, including photo scanning.</p>${allDownload()}<p class="hint">For one tool, download a ZIP below. Extract it, open <b>index.html</b> and select <b>Use with my AI</b> for help.</p>${ids.map((id) => `<div class="pack row">${toolIcon(id)}<div><strong>${catalog[id].name}</strong><button type="button" data-skill="${id}">AI guide & skill</button></div><a class="btn small" href="packs/cogniz-${id}.zip" download aria-label="Download ${catalog[id].name}, ${tools[id].size}">${icon("download", 16)} ${tools[id].size}</a></div>`).join("")}<p class="hint">Packs contain examples only. Your edits and customer details stay out of the download.</p>`,
+      `<p><b>On a computer</b>, save the HTML file and double-click it to open in a browser. All five tools work offline, including photo scanning.</p>${allDownload()}<p class="hint">For one tool, download a ZIP below. Extract it, open <b>index.html</b> and select <b>Use with my AI</b> for help.</p>${ids.map((id) => `<div class="pack row">${toolIcon(id)}<div><strong>${catalog[id].name}</strong><button type="button" data-skill="${id}">AI guide & skill</button></div><a class="btn small" href="packs/cogniz-${id}.zip" download aria-label="Download ${catalog[id].name}, ${tools[id].size}">${icon("download", 16)} ${tools[id].size}</a></div>`).join("")}<p class="hint">These downloads start with examples. To move your own records, use Download backup in the business workspace, then Restore backup in the new copy.</p>`,
     );
     for (const el of dialog.querySelectorAll("[data-skill]")) el.onclick = () => skill(el.dataset.skill);
   }
   function how() {
+    if (business.open && !practising) return business.help(current);
     const c = catalog[current];
     modal(
       "How it works",
-      `<div class="row">${toolIcon(current)}<h3>${c.name}</h3></div><p>${c.goal}</p><ol class="stack"><li>${esc(guide[current].start)}</li><li>${esc(guide[current].next)}</li><li>Save results before refreshing or closing the page.</li></ol><div class="notice">The tools use local rules and templates. Photo scanning uses local text recognition. No AI service, inbox or payment account is connected. Remove private details before pasting anything into an external AI.</div>${available ? allDownload() : ""}<div class="row"><button class="btn" id="how-skill">${icon("book-open")} AI instructions</button>${link(c.link, "demo")}</div>`,
+      `<div class="row">${toolIcon(current)}<h3>${c.name}</h3></div><p>${c.goal}</p><ol class="stack"><li>${esc(guide[current].start)}</li><li>${esc(guide[current].next)}</li><li>The sample tab clears on refresh. Choose Use for my business for an empty workspace, local saving and backups.</li></ol><div class="notice">The tools use local rules and templates. Photo scanning uses local text recognition. No AI service, inbox or payment account is connected. Remove private details before pasting anything into an external AI.</div>${available ? allDownload() : ""}<div class="row"><button class="btn" id="how-skill">${icon("book-open")} AI instructions</button>${link(c.link, "demo")}</div>`,
     );
     $("#how-skill").onclick = () => skill();
   }
@@ -139,12 +145,13 @@ export function start(tools, icons) {
       <a class="github-link" href="${github}" target="_blank" rel="noopener noreferrer">${icon("star", 16)} Star on GitHub</a></nav>
     <div id="learn"></div><button class="icon-btn" type="button" id="menu" aria-label="Open menu" aria-expanded="false">${icon("menu", 21)}</button>
     </div></header>
-    <main class="wrap"><div class="intro">
+    <main class="wrap"><section id="business-head" aria-label="Business workspace" hidden></section><div class="intro">
      <div> <h1>${single ? catalog[ids[0]].name : "Automation playground"}</h1>
-      <p>${single ? catalog[ids[0]].goal : "Try five free business tools with sample data or your own."}</p>
-      <div class="benefits row"><div class="local-note">${icon("shield-check", 17)} ${portable || single ? "Works offline" : "Runs in your browser"}</div>
+      <p>${single ? catalog[ids[0]].goal : "Explore the sample data below or start with your own business."}</p>
+      <div class="benefits row">
+      <button class="btn primary" type="button" id="business-start">${icon("briefcase-business", 17)} <span>Use for my business</span></button>
+      <button class="btn" type="button" id="guide-top">${icon("messages-square", 16)} Connect my AI</button>
       ${single ? "" : '<button type="button" id="try-it"></button>'}
-      <button type="button" id="guide-top">${icon("messages-square", 16)} Use with my AI</button>
       ${available ? `<button type="button" id="offline-top">${icon("download", 16)} Save offline</button>` : ""}</div></div>
      ${single ? "" : '<img src="./assets/workflow.png" alt="" width="2048" height="778">'}
     </div>
@@ -154,7 +161,34 @@ export function start(tools, icons) {
     ${ids.map((id) => `<div id="tool-${id}" ${single ? "" : `role="tabpanel" aria-labelledby="tab-${id}"`} hidden></div>`).join("")}
     <div id="bridge"></div>
     </main>
-    <footer class="wrap spread"><span>Built by Cogniz in South Africa</span><a href="${github}" class="github-link" target="_blank" rel="noopener noreferrer">${icon("star", 15)} Star on GitHub</a><span class="row">${icon("lock-keyhole", 14)} Save your work before closing the tab.</span></footer>`;
+    <footer class="wrap spread"><span>Built by Cogniz in South Africa</span><a href="${github}" class="github-link" target="_blank" rel="noopener noreferrer">${icon("star", 15)} Star on GitHub</a><span class="row">${icon("lock-keyhole", 14)} <span id="save-note">Save your work before closing the tab.</span></span></footer>`;
+  const business = businessController({
+    modal,
+    dialog,
+    icon,
+    toast,
+    copy,
+    available,
+    single,
+    toolId: ids[0],
+    onChange(reset = true) {
+      if (reset) {
+        for (const dispose of Object.values(unmount)) if (typeof dispose === "function") dispose();
+        for (const root of Object.values(work)) root.remove();
+        work = {};
+        unmount = {};
+      }
+      if (practising) practise(false);
+      else show();
+    },
+    onDemo() {
+      single ? show() : practise(true);
+    },
+    onAI() {
+      skill();
+    },
+  });
+  $("#business-start").onclick = () => business.begin();
   $("#help").onclick = () => {
     menu(false);
     how();
@@ -225,7 +259,11 @@ export function start(tools, icons) {
     if (single) return;
     const lesson = $("#lesson");
     const trigger = $("#try-it");
-    trigger.innerHTML = practising ? "Return to my work" : icon("flag", 15) + " Try a challenge";
+    trigger.innerHTML = practising
+      ? business.open
+        ? "Return to my business"
+        : "Return to my work"
+      : icon("flag", 15) + " Try a demo";
     trigger.onclick = () => practise(!practising);
     lesson.hidden = !practising;
     if (!practising) return;
@@ -264,8 +302,18 @@ export function start(tools, icons) {
     document.title = c.name + " • Cogniz " + (single ? "tool" : "playground");
     $("#toast").hidden = true;
     casePanel();
+    const active = business.open && !practising;
+    const practiceCopy = ids.includes(practiceId) || ids.includes(walkId);
+    document.body.classList.toggle("business-active", active);
+    $(".intro").hidden = active;
+    $("#business-start").hidden = practising || practiceCopy;
+    $("#business-start span").textContent = business.exists ? "Return to my business" : "Use for my business";
+    $("#save-note").textContent = active
+      ? "Download a private backup before changing devices."
+      : "Demo changes last until you close or refresh the tab.";
+    business.render(active);
     const tip = $("#practice-tip");
-    tip.hidden = practising || !(ids.includes(practiceId) || ids.includes(walkId));
+    tip.hidden = practising || active || !practiceCopy;
     if (!tip.hidden) {
       const compare = ids.includes(practiceId);
       tip.innerHTML = `<div><strong>Practice copy · ${esc(c.name)}</strong><p>${esc(compare ? guide[id].tip : "Follow your AI’s steps using the fictional example in this tab. Return to your original tab for your own work.")}</p></div>
@@ -291,8 +339,9 @@ export function start(tools, icons) {
         tab.setAttribute("aria-selected", key === id ? "true" : "false");
         tab.tabIndex = key === id ? 0 : -1;
       }
+      const pool = practising ? trials : active ? work : originals;
+      if (id !== key && area.firstElementChild !== pool[key]) area.replaceChildren();
       if (id === key) {
-        const pool = practising ? trials : originals;
         if (!pool[key]) {
           pool[key] = document.createElement("div");
           area.replaceChildren(pool[key]);
@@ -303,10 +352,13 @@ export function start(tools, icons) {
             toast("Challenge complete · " + completed.size + " of 5");
             requestAnimationFrame(() => $("#lesson").scrollIntoView({ block: "nearest" }));
           };
-          tools[key].mount(
-            pool[key],
-            practising ? { ...ui, solved } : { ...ui, compare: ids.includes(practiceId) },
-          );
+          const ctx = active
+            ? { ...ui, business: business.context(key), openSkill: () => skill(key) }
+            : practising
+              ? { ...ui, solved }
+              : { ...ui, compare: ids.includes(practiceId) };
+          const dispose = tools[key].mount(pool[key], ctx);
+          if (active) unmount[key] = dispose;
         } else if (area.firstElementChild !== pool[key]) area.replaceChildren(pool[key]);
       }
     }
@@ -341,4 +393,12 @@ export function start(tools, icons) {
     if (practising) $("#lesson").scrollIntoView({ block: "nearest" });
   });
   show();
+  if (!practising && !ids.includes(practiceId) && !ids.includes(walkId)) {
+    if (params.get("business") === "1") {
+      const href = new URL(location.href);
+      href.searchParams.delete("business");
+      if (href.protocol !== "file:") history.replaceState(null, "", href);
+      business.begin();
+    } else business.resume();
+  }
 }

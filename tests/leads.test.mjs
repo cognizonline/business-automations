@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseCSV, csv } from "../shared.js";
-import { readRegister, registerCsv } from "../tools/register.js";
+import {
+  applyDraftTemplate,
+  readRegister,
+  registerCsv,
+  registerPrompt,
+  restoreRegister,
+  validateRegisterBackup,
+} from "../tools/register.js";
 import { analyseLeads, followUp, leadSpec, normalisePhone, sampleCSV } from "../tools/leads.js";
 
 const asOf = "2026-12-14";
@@ -156,4 +163,119 @@ test("solid dates, recognised status and at least one contact method required", 
     () => readRegister(parseCSV("name,status,last_contact\nA,open,2026-12-01"), leadSpec),
     /email or phone/,
   );
+});
+
+test("business leads start blank, retain a custom threshold and last contact across reload", () => {
+  const profile = { followUpDays: 8 };
+  const empty = restoreRegister(null, leadSpec, profile, asOf);
+  assert.equal(empty.threshold, 8);
+  assert.deepEqual(empty.records, []);
+  const called = leadSpec.sent.apply(base, check({}), asOf);
+  const saved = { ...empty, threshold: 4, records: [called], selectedIndex: 0, languages: [[0, "af"]] };
+  const restored = restoreRegister(JSON.parse(JSON.stringify(saved)), leadSpec, profile, asOf);
+  assert.deepEqual(restored, saved);
+  assert.equal(analyseLeads(restored.records, asOf, restored.threshold)[0].reason, "Too recent");
+  for (const days of [0, -1, 366, 1.5, "3"]) {
+    assert.throws(() => restoreRegister({ ...saved, threshold: days }, leadSpec, profile, asOf));
+  }
+  assert.doesNotThrow(() => leadSpec.validate(base, asOf));
+  for (const change of [
+    { name: "" },
+    { phone: "" },
+    { phone: "+27" },
+    { email: "bad" },
+    { last_contact: "2026-12-15" },
+    { next_follow_up: "tomorrow" },
+  ]) {
+    assert.throws(() => leadSpec.validate({ ...base, ...change }, asOf));
+  }
+});
+
+test("lead backup validation preserves held contacts, custom thresholds and saved drafts", () => {
+  const fresh = restoreRegister(null, leadSpec, { followUpDays: 20 }, asOf);
+  assert.deepEqual(validateRegisterBackup("leads", fresh), fresh);
+  const data = {
+    ...fresh,
+    records: [base, { ...base, do_not_contact: "yes", crm_id: "v2" }],
+    selectedIndex: 0,
+    languages: [[0, "af"]],
+    edits: [["0-af", "Vorige boodskap"]],
+  };
+  const copy = JSON.parse(JSON.stringify(data));
+  assert.deepEqual(validateRegisterBackup("leads", copy), data);
+  const restored = restoreRegister(copy, leadSpec, {}, asOf);
+  assert.equal(ready(analyseLeads(restored.records, asOf)).length, 0);
+  for (const change of [
+    { threshold: null },
+    { threshold: "3" },
+    { threshold: 0 },
+    { threshold: 366 },
+    { asOf: null },
+    { records: [{ ...base, phone: 0 }] },
+    { records: [{ name: "Missing required columns" }] },
+  ]) {
+    assert.throws(() => validateRegisterBackup("leads", { ...copy, ...change }), /could not be read/);
+  }
+});
+
+test("business imports with missing or blank preferences wait for review without changing the demo", () => {
+  const blank = restoreRegister(null, leadSpec, {}, asOf);
+  const unconfirmed = { ...base, do_not_contact: "" };
+  assert.equal(analyseLeads([unconfirmed], asOf)[0].ready, true);
+  assert.equal(leadSpec.prepare(unconfirmed).do_not_contact, "unknown");
+  const restored = restoreRegister({ ...blank, records: [unconfirmed] }, leadSpec, {}, asOf);
+  assert.equal(analyseLeads(restored.records, asOf)[0].ready, false);
+  const permission = leadSpec.prepare({ ...unconfirmed, consent: "yes" });
+  assert.equal(analyseLeads([permission], asOf)[0].ready, true);
+});
+
+test("replacement CSV keeps missing opt-outs, shared links and uncertain consent on hold", () => {
+  const requested = { ...base, email: "Team@example.com" };
+  const bridge = { ...base, email: "team@example.com", phone: "011 000 0123" };
+  const unrelated = { ...base, phone: "082 000 0001" };
+  const unused = { ...base, phone: "082 000 0002" };
+  for (const flags of [
+    { status: "unsubscribed" },
+    { consent: "no" },
+    { consent: "unknown" },
+    { do_not_contact: "yes" },
+  ]) {
+    const excluded = { ...base, phone: "+27110000123", ...flags };
+    const previous = [requested, bridge, excluded, unused];
+    const incoming = [requested, unrelated];
+    const merged = leadSpec.protect(previous, incoming);
+    assert.equal(merged.length, 4);
+    assert.deepEqual(
+      ready(analyseLeads(merged, asOf)).map((r) => r.contact),
+      ["+27820000001"],
+    );
+    assert.deepEqual(leadSpec.protect(merged, incoming), merged);
+    const exact = leadSpec.protect([excluded], [{ ...base, phone: "011 000 0123" }]);
+    assert.equal(exact.length, 1);
+    assert.equal(ready(analyseLeads(exact, asOf)).length, 0);
+    assert.deepEqual(incoming, [requested, unrelated]);
+  }
+});
+
+test("AI lead helper never sends names, addresses, enquiry details or edits and skips restricted contacts", () => {
+  const row = check({
+    name: "Private Rio",
+    email: "rio@example.com",
+    enquiry: "Sensitive $& project",
+    notes: "Details",
+  });
+  const prompt = registerPrompt(leadSpec, row, "en", "invalid-name@example.com");
+  assert.match(prompt, /South African English/);
+  assert.match(prompt, /\[TOPIC\]/);
+  for (const secret of ["Private Rio", "example.com", "Sensitive", row.contact, base.phone, "Details"])
+    assert.ok(!prompt.includes(secret));
+  const template = "Hello [CUSTOMER], did you still need help with [TOPIC]?";
+  assert.equal(
+    applyDraftTemplate(template, leadSpec, row, { name: "Our Company" }, {}),
+    "Hello Private Rio, did you still need help with Sensitive $& project?\n\nOur Company",
+  );
+  assert.throws(() => applyDraftTemplate("Hi [CUSTOMER]", leadSpec, row, {}, {}), /placeholder/);
+  const blocked = check({ do_not_contact: "yes" });
+  assert.throws(() => registerPrompt(leadSpec, blocked, "en"), /hold/);
+  assert.throws(() => applyDraftTemplate(template, leadSpec, blocked, {}, {}), /hold/);
 });

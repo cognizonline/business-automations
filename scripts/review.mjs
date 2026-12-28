@@ -201,6 +201,9 @@ async function packs() {
     }
     assert.ok(files["skills/" + id + "/SKILL.md"] && files["START-HERE.md"]);
     assert.ok(files["START-HERE.txt"]);
+    const licence = readFileSync("LICENSE", "utf8");
+    assert.equal(Buffer.from(files["assets/cogniz-license.txt"]).toString(), licence);
+    assert.ok(Buffer.from(files["index.html"]).toString().includes(licence));
     assert.equal(Buffer.from(files["ASK-MY-AI.txt"]).toString(), coach(id));
     assert.equal(Buffer.from(files["TRY-THIS-EXAMPLE.txt"]).toString(), guide[id].verify);
     assert.equal(
@@ -265,8 +268,21 @@ async function packs() {
       assert.match(await local.innerText("[data-reg=ready]"), /0 drafts ready/);
       report.checks.push("Opt-out across duplicate leads blocked");
     }
+    await local.click("#business-start");
+    await local.fill("#business-form [name=name]", "Offline " + id);
+    await local.selectOption("#business-form [name=industry]", "retail");
+    await local.check("#business-form [name=storage][value=session]");
+    await local.click("#business-form button[type=submit]");
+    await local.locator(".biz-identity h1").waitFor();
+    assert.equal(await local.innerText(".biz-identity h1"), "Offline " + id);
+    await local.click("[data-biz=ai]");
+    assert.match(await local.inputValue("#biz-prompt"), /retail/i);
+    await local.click("[data-close]");
+    await local.click("[data-biz=demo]");
+    await local.click("#business-start");
+    assert.equal(await local.innerText(".biz-identity h1"), "Offline " + id);
     await local.close();
-    console.log("ZIP download, offline browser and module tests passed", id);
+    console.log("ZIP download, offline business profile, browser and module tests passed", id);
     report.packs.push(id);
   }
   const [all] = await Promise.all([p.waitForEvent("download"), p.locator("dialog [data-all]").click()]);

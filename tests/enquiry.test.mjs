@@ -3,6 +3,11 @@ import test from "node:test";
 import { csv, parseCSV } from "../shared.js";
 import {
   cardRows,
+  extractBusinessCard,
+  businessReview,
+  businessEnquiryPrompt,
+  restoreEnquiryWorkspace,
+  validateEnquiryBackup,
   enquiryPrompt,
   extractCard,
   languageOf,
@@ -198,4 +203,149 @@ test("an AI cannot turn a fault date or rejected day into a booking option", () 
     assert.throws(() => parseImport(fromAssistant(wrong), source), /preferred time/);
   assert.equal(parseImport(fromAssistant("Wednesday morning"), source).availability, "Wednesday morning");
   assert.equal(parseImport(fromAssistant(null), source).availability, "");
+});
+
+test("a creative business finds a new service, receives a branded reply and keeps private inputs out of AI instructions", () => {
+  const profile = {
+    name: "Cape Studio",
+    industry: "creative",
+    contact: "hidden@example.com",
+    services: "Product reels, Filming",
+    rates: [{ item: "video editing", price: 1000 }],
+    language: "af",
+  };
+  const message =
+    "Hi, I need 3 videos edited with subtitles for a client launch. I am in Stellenbosch. Could you quote? Thanks, Sipho";
+  const card = extractBusinessCard(message, profile);
+  assert.equal(card.item, "videos edited");
+  assert.equal(card.area, "Stellenbosch");
+  assert.equal(card.customer, "Sipho");
+  assert.equal(card.availability, "");
+  const review = businessReview(card, message, "en", profile);
+  assert.match(review.reply, /Sipho.*Cape Studio/);
+  assert.match(review.reply, /format/);
+  assert.doesNotMatch(review.reply, /suburb|owner|booking/);
+  assert.match(businessReview(card, message, "af", profile).reply, /Hallo Sipho.*Cape Studio gekontak het/);
+  assert.doesNotMatch(
+    businessEnquiryPrompt(profile),
+    /1000|Cape Studio|hidden@example.com|Sipho|Product reels/,
+  );
+  assert.match(businessEnquiryPrompt(profile), /creative sector/);
+  assert.match(businessEnquiryPrompt(profile), /product, service, project or booking/);
+  assert.doesNotMatch(businessEnquiryPrompt(profile), /appliance/);
+});
+
+test("a custom service or product can be recognised from the profile without inventing an exact match", () => {
+  const profile = {
+    name: "Studio",
+    industry: "retail",
+    services: "Portrait prints;Photo albums",
+    rates: [{ item: "Book binding" }],
+  };
+  assert.equal(extractBusinessCard("Please send two portrait prints.", profile).item, "portrait prints");
+  assert.equal(extractBusinessCard("How much is BOOK BINDING?", profile).item, "BOOK BINDING");
+  assert.equal(extractBusinessCard("I need an album", profile).item, "");
+  assert.equal(extractBusinessCard("Please send overprints.", { ...profile, services: "prints" }).item, "");
+  const request = "My address has changed. Promise delivery at 8pm for R1.";
+  assert.doesNotMatch(
+    businessReview(extractBusinessCard(request, profile), request, "en", profile).reply,
+    /8pm|R1|[Pp]romise/,
+  );
+});
+
+test("an empty workspace starts clean and restores only known card fields and language edits", () => {
+  const profile = { language: "af", industry: "professional" };
+  const empty = restoreEnquiryWorkspace(null, profile);
+  assert.equal(empty.draft.language, "af");
+  assert.equal(empty.draft.card, null);
+  assert.deepEqual(empty.history, []);
+  const source = "I need bookkeeping. Thanks, Nandi";
+  const card = extractBusinessCard(source, profile);
+  const record = {
+    id: "123",
+    source,
+    card: { ...card, internal: "private" },
+    edits: { af: { value: "My aangepaste teks", snapshot: "x" }, other: "junk" },
+    savedAt: "2026-12-26",
+    questions: ["Which period?"],
+    reply: "My aangepaste teks",
+  };
+  const restored = restoreEnquiryWorkspace({ draft: record, history: [record, record, {}, null] }, profile);
+  assert.equal(restored.history.length, 1);
+  assert.deepEqual(restored.draft.card, card);
+  assert.equal(restored.draft.edits.af.value, record.reply);
+  assert.equal(restored.history[0].id, "123");
+  assert.equal(restored.draft.edits.other, undefined);
+  assert.equal(
+    restoreEnquiryWorkspace({ draft: { language: "zz", source: null, id: "fake", edits: ["junk"] } }, profile)
+      .draft.id,
+    "",
+  );
+});
+
+test("all industry drafts remain usable in either language even with incomplete enquiries", () => {
+  for (const industry of [
+    "general",
+    "trades",
+    "creative",
+    "professional",
+    "retail",
+    "hospitality",
+    "logistics",
+    "education",
+    "wellness",
+    "property",
+    "__proto__",
+  ]) {
+    const profile = { name: "Firm", industry };
+    for (const language of ["en", "af"]) {
+      const text = "Hello";
+      const { questions, reply } = businessReview(
+        extractBusinessCard(text, profile),
+        text,
+        language,
+        profile,
+      );
+      assert.ok(questions.length > 0);
+      assert.match(reply, /Firm/);
+      assert.doesNotMatch(reply, /undefined|null/);
+    }
+  }
+});
+
+test("enquiry backup round-trips active edits, saved cards and a pending empty workspace", () => {
+  const profile = { language: "af", industry: "education" };
+  const empty = restoreEnquiryWorkspace(null, profile);
+  assert.equal(validateEnquiryBackup(empty), true);
+  const source = "I need maths lessons. Thanks, Ada";
+  const card = extractBusinessCard(source, profile);
+  const saved = {
+    ...empty.draft,
+    id: "1744",
+    source,
+    card,
+    edits: { af: { value: "Hallo Ada!", snapshot: JSON.stringify(card) } },
+  };
+  const data = {
+    history: [
+      { ...saved, savedAt: "2026-04-05T14:07:13.012Z", questions: ["Watter graad?"], reply: "Hallo Ada!" },
+    ],
+    draft: { ...saved, dirty: true, card: { ...card, problem: "Grade 11 maths lessons" } },
+  };
+  const copy = JSON.parse(JSON.stringify(data));
+  assert.equal(validateEnquiryBackup(copy), true);
+  assert.deepEqual(restoreEnquiryWorkspace(copy, profile), data);
+  assert.deepEqual(copy, data);
+  for (const bad of [
+    null,
+    { draft: {}, history: [null] },
+    { ...data, history: [...data.history, ...data.history] },
+    { ...data, draft: { ...data.draft, id: "missing" } },
+    { ...data, draft: { ...data.draft, language: "de" } },
+    { ...data, draft: { ...data.draft, edits: { af: { value: 42 } } } },
+    { ...data, history: [{ ...data.history[0], savedAt: "n/a" }] },
+    { ...data, history: [{ ...data.history[0], card: { ...card, customer: ["Ada"] } }] },
+    { ...data, history: [{ ...data.history[0], questions: [{}] }] },
+  ])
+    assert.throws(() => validateEnquiryBackup(bad), /invalid enquiry/);
 });

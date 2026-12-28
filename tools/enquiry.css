@@ -110,3 +110,35 @@
     scroll-margin-top: 45px;
   }
 }
+
+.enq-history {
+  margin-top: 24px;
+}
+.enq-history [data-enq="list"] {
+  max-height: 420px;
+  overflow-y: auto;
+}
+.enq-record {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.enq-record > div:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.enq-record .hint {
+  margin-top: 4px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.enq #enq-source[readonly] {
+  background: var(--canvas);
+}
+@media (max-width: 460px) {
+  .enq-record .row {
+    gap: 3px;
+  }
+}

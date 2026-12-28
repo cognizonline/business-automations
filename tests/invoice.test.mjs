@@ -1,7 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseCSV, money, csv } from "../shared.js";
-import { age, readRegister, registerCsv, shiftDate } from "../tools/register.js";
+import {
+  age,
+  applyDraftTemplate,
+  readRegister,
+  registerCsv,
+  registerPrompt,
+  restoreRegister,
+  validateRegisterBackup,
+  shiftDate,
+  signDraft,
+} from "../tools/register.js";
 import { analyseInvoices, invoiceSpec, rand, reminder, sampleCSV } from "../tools/invoice.js";
 
 const asOf = "2026-12-14";
@@ -158,4 +168,170 @@ test("invoice drafts reference exact invoice, amount and date in both languages"
       assert.ok(draft.includes(expected));
     assert.equal(parseCSV(csv([["draft"], [draft]]))[1][0], draft);
   }
+});
+
+test("business invoice register begins empty, restores drafts and reapplies the paid hold", () => {
+  const blank = restoreRegister(null, invoiceSpec, {}, asOf);
+  assert.deepEqual(blank.records, []);
+  const paid = invoiceSpec.extra.apply(base);
+  const snapshot = {
+    ...blank,
+    records: [base, { ...paid, invoice_no: "I-8" }],
+    languages: [[0, "af"]],
+    edits: [
+      ["0-af", "Hallo"],
+      ["0-en", "Hi"],
+    ],
+    selectedIndex: 0,
+  };
+  const restored = restoreRegister(JSON.parse(JSON.stringify(snapshot)), invoiceSpec, {}, asOf);
+  assert.deepEqual(restored, snapshot);
+  const rows = analyseInvoices(restored.records, asOf);
+  assert.deepEqual(
+    rows.map((r) => r.ready),
+    [true, false],
+  );
+  assert.equal(restoreRegister(snapshot, invoiceSpec, {}, "2026-12-15").asOf, "2026-12-15");
+  for (const changes of [
+    { records: [{ ...base, amount: {} }] },
+    { records: [{}] },
+    { selectedIndex: 2 },
+    { edits: [["1-zz", "Test"]] },
+    { edits: [["0-af", "A".repeat(3001)]] },
+    { languages: [[2, "en"]] },
+    { asOf: "2026-02-29" },
+    { savedDay: null },
+  ])
+    assert.throws(
+      () => restoreRegister({ ...snapshot, ...changes }, invoiceSpec, {}, asOf),
+      /could not be read/,
+    );
+});
+
+test("backup validation requires every invoice metadata field and leaves the original untouched", () => {
+  const good = {
+    ...restoreRegister(null, invoiceSpec, {}, asOf),
+    records: [base, { ...base, invoice_no: "I-22", status: "disputed", amount: "check bank", notes: "R&D" }],
+    languages: [
+      [0, "af"],
+      [1, "en"],
+    ],
+    edits: [
+      ["0-en", "English"],
+      ["0-af", "Afrikaans"],
+    ],
+    selectedIndex: 1,
+  };
+  const snapshot = JSON.parse(JSON.stringify(good));
+  assert.equal(validateRegisterBackup("invoice", snapshot), snapshot);
+  assert.deepEqual(snapshot, good);
+  for (const key of Object.keys(snapshot)) {
+    const partial = { ...snapshot };
+    delete partial[key];
+    assert.throws(() => validateRegisterBackup("invoice", partial), /could not be read/);
+  }
+  for (const malformed of [
+    null,
+    [],
+    {},
+    { ...snapshot, extra: true },
+    { ...snapshot, threshold: 4 },
+    {
+      ...snapshot,
+      edits: [
+        ["0-en", "First"],
+        ["0-en", "Lost"],
+      ],
+    },
+    { ...snapshot, edits: [["00-af", "Lost"]] },
+    {
+      ...snapshot,
+      languages: [
+        [0, "en"],
+        [0, "af"],
+      ],
+    },
+    { ...snapshot, selectedIndex: undefined },
+    { ...snapshot, savedDay: "2026-04-31" },
+  ]) {
+    assert.throws(() => validateRegisterBackup("invoice", malformed));
+  }
+  assert.throws(() => validateRegisterBackup("leads", snapshot));
+  assert.throws(() => validateRegisterBackup("receipts", snapshot));
+});
+
+test("CSV and backup imports reject reserved headers before storing customer records", () => {
+  for (const header of ["constructor", "prototype", "__proto__"]) {
+    const cols = Object.keys(base);
+    for (const variant of [header, " " + header.toUpperCase() + " "]) {
+      assert.throws(
+        () =>
+          readRegister(
+            [
+              [...cols, variant],
+              [...Object.values(base), "extra"],
+            ],
+            invoiceSpec,
+          ),
+        /reserved column/,
+      );
+    }
+    const backup = {
+      ...restoreRegister(null, invoiceSpec, {}, asOf),
+      records: [{ ...base, [header]: "value" }],
+    };
+    assert.throws(() => validateRegisterBackup("invoice", JSON.parse(JSON.stringify(backup))));
+  }
+});
+
+test("manual invoice validation catches bad balances, dates and stages", () => {
+  assert.doesNotThrow(() => invoiceSpec.validate(base, asOf));
+  assert.doesNotThrow(() => invoiceSpec.validate({ ...base, amount: "0", status: "paid" }, asOf));
+  for (const change of [
+    { client: "" },
+    { invoice_no: "" },
+    { amount: "0" },
+    { amount: "-400" },
+    { due_date: "2026-02-29" },
+    { last_reminder: "2026-12-15" },
+    { stage_sent: "8" },
+  ]) {
+    assert.throws(() => invoiceSpec.validate({ ...base, ...change }, asOf));
+  }
+});
+
+test("invoice AI request excludes identifiers and amounts, checked reply is filled in locally", () => {
+  const profile = { name: "My Workshop", contact: "office@example.com" };
+  const row = check({ client: "R&D $&", email: "list@example.com", notes: "Confidential" });
+  const prompt = registerPrompt(invoiceSpec, row, "af", "trades");
+  assert.match(prompt, /Afrikaans/);
+  assert.match(prompt, /trades and repairs/);
+  for (const secret of ["R&D", "example.com", base.invoice_no, base.amount, base.due_date, "Confidential"])
+    assert.ok(!prompt.includes(secret));
+  const template =
+    "Hallo [CUSTOMER], wanneer kan ons [AMOUNT] vir [INVOICE] verwag? Dit was op [DUE] betaalbaar.";
+  const result = applyDraftTemplate(template, invoiceSpec, row, profile, { money });
+  assert.equal(
+    result,
+    signDraft(
+      "Hallo R&D $&, wanneer kan ons " +
+        money(row.amount) +
+        " vir I-7 verwag? Dit was op 2026-12-07 betaalbaar.",
+      profile,
+    ),
+  );
+  assert.ok(result.endsWith("My Workshop\noffice@example.com"));
+  for (const extra of [
+    "[CUSTOMER]",
+    "[EXTRA]",
+    "]",
+    "example@example.com",
+    " 60 days",
+    " https://example.com",
+  ]) {
+    assert.throws(() => applyDraftTemplate(template + extra, invoiceSpec, row, profile, { money }));
+  }
+  const blocked = check({ status: "disputed" });
+  assert.throws(() => registerPrompt(invoiceSpec, blocked, "en"), /hold/);
+  assert.throws(() => applyDraftTemplate(template, invoiceSpec, blocked, profile, { money }), /hold/);
 });

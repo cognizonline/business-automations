@@ -4,6 +4,9 @@ import { csv, parseCSV } from "../shared.js";
 import {
   duplicateStatus,
   extractReceipt,
+  restoreReceiptWorkspace,
+  validateReceiptBackup,
+  expenseReviewPrompt,
   parseCents,
   receiptExportEntries,
   receiptRows,
@@ -134,7 +137,12 @@ test("the practice receipt alone remains downloadable and triggers the duplicate
   const example = { ...extractReceipt(sampleText), category: "Office supplies" };
   assert.equal(duplicateStatus([example], extractReceipt(sampleText)), "reference");
   assert.deepEqual(receiptRows([example])[1], [
-    "2026-11-18", "KLOOF PAPER CO.", "KP-0842", "Office supplies", "460.00", "60.00",
+    "2026-11-18",
+    "KLOOF PAPER CO.",
+    "KP-0842",
+    "Office supplies",
+    "460.00",
+    "60.00",
   ]);
   assert.equal(receiptRows([]).length, 1);
 });
@@ -142,7 +150,10 @@ test("the practice receipt alone remains downloadable and triggers the duplicate
 test("the total and CSV skip the example in either order without deleting any reviewed rows", () => {
   const example = { ...extractReceipt(sampleText), category: "Office supplies" };
   const actual = { ...example, supplier: "Cape Foods", reference: "83746", total: 23000, vat: 3000 };
-  for (const entries of [[example, actual], [actual, example]]) {
+  for (const entries of [
+    [example, actual],
+    [actual, example],
+  ]) {
     assert.deepEqual(receiptExportEntries(entries), [actual]);
     assert.deepEqual(receiptRows(entries), receiptRows([actual]));
     assert.equal(entries.length, 2);
@@ -168,6 +179,146 @@ test("CSV protects spreadsheet text, separates zero from absent VAT and retains 
   assert.deepEqual(rows[1], ["2026-11-18", "'=SUM(9,9)", "KP-0842", "Office supplies", "460.00", "60.00"]);
   assert.equal(rows[2].at(-1), "");
   assert.equal(rows[3].at(-1), "0.00");
+});
+
+test("business export keeps every reviewed expense, including an invoice resembling the example", () => {
+  const seed = { ...extractReceipt(sampleText), category: "Stock" };
+  const real = { ...seed, supplier: "Cape Foods", reference: "RC-2671", category: "Supplies" };
+  const entries = [seed, real];
+  assert.deepEqual(
+    receiptRows(entries)
+      .slice(1)
+      .map((row) => row[2]),
+    ["RC-2671"],
+  );
+  assert.deepEqual(
+    receiptRows(entries, { business: true })
+      .slice(1)
+      .map((row) => row[2]),
+    ["KP-0842", "RC-2671"],
+  );
+});
+
+test("empty receipt workspace starts with no data and restores only ledger and editable fields", () => {
+  const empty = restoreReceiptWorkspace(null);
+  assert.deepEqual(empty.expenses, []);
+  assert.equal(empty.editing, null);
+  assert.equal(empty.draft.supplier, "");
+  assert.equal(empty.draft.total, "");
+  const row = {
+    supplier: "Cape Foods",
+    reference: "RC-2671",
+    date: "2026-07-11",
+    total: 1230,
+    vat: 0,
+    category: "Supplies",
+  };
+  const draft = { ...row, total: "12,3", vat: "" };
+  const privateFields = {
+    photo: "data:image/png;base64,not-public",
+    receiptText: "Account details",
+    url: "blob:private",
+  };
+  const extracted = { subtotal: 1230, vat: null, total: 1230, notices: ["Check the date."] };
+  const saved = restoreReceiptWorkspace({
+    ...privateFields,
+    editing: 0,
+    expenses: [{ ...row, ...privateFields }],
+    draft: { ...draft, ...privateFields },
+    extracted: { ...extracted, ...privateFields },
+  });
+  assert.deepEqual(saved, { editing: 0, expenses: [row], draft, extracted });
+  assert.deepEqual(restoreReceiptWorkspace(JSON.parse(JSON.stringify(saved))), saved);
+  assert.doesNotMatch(JSON.stringify(saved), /data:image|Account details|blob:/);
+});
+
+test("broken receipt rows cannot affect totals or shift the edit to another invoice", () => {
+  const row = {
+    supplier: "Sea Supplies",
+    reference: "AA-1491",
+    date: "2026-02-28",
+    total: 35000,
+    vat: null,
+    category: "Stock",
+  };
+  const expenses = [
+    null,
+    {},
+    { ...row, vat: row.total },
+    { ...row, total: -300 },
+    { ...row, date: "2026-02-29" },
+    { ...row, total: 0.123 },
+    { ...row, vat: "unavailable" },
+    row,
+  ];
+  const saved = restoreReceiptWorkspace({ expenses, editing: expenses.length - 1 });
+  assert.deepEqual(saved.expenses, [row]);
+  assert.equal(saved.editing, 0);
+  assert.equal(restoreReceiptWorkspace({ expenses, editing: 2 }).editing, null);
+  assert.deepEqual(restoreReceiptWorkspace({ expenses: { bad: true } }).expenses, []);
+});
+
+test("review prompt asks for printed amounts only and never includes receipt identifiers", () => {
+  const plain = expenseReviewPrompt(null, "en");
+  assert.match(plain, /Do not request an image/);
+  assert.doesNotMatch(plain, /R\d/);
+  const prompt = expenseReviewPrompt(
+    {
+      supplier: "Cape Foods",
+      reference: "RC-2671",
+      category: "Supplies",
+      subtotal: 10000,
+      total: 11504,
+      vat: 1500,
+      photo: "blob:secret",
+    },
+    "af",
+  );
+  assert.match(prompt, /Afrikaans/);
+  assert.match(prompt, /Never guess missing VAT/);
+  assert.match(prompt, /R100\.00.*R115\.04.*R15\.00/);
+  assert.doesNotMatch(prompt, /Cape Foods|RC-2671|Supplies|blob:/);
+  const unknown = expenseReviewPrompt({ subtotal: "untrusted", total: -2, vat: null });
+  assert.doesNotMatch(unknown, /untrusted|-2/);
+  assert.match(unknown, /VAT shown unknown/);
+});
+
+test("receipt backup preserves a half-entered correction and rejects silent ledger loss", () => {
+  const empty = restoreReceiptWorkspace(null);
+  assert.equal(validateReceiptBackup(empty), true);
+  const row = {
+    supplier: "North Metals",
+    date: "2026-03-21",
+    reference: "XY-745",
+    total: 34500,
+    vat: 4500,
+    category: "Supplies",
+  };
+  const saved = {
+    draft: { ...row, total: "34,", vat: "45.00" },
+    expenses: [row],
+    extracted: { notices: ["Check the date."], total: 34500, vat: 4500, subtotal: 30000 },
+    editing: 0,
+  };
+  const copy = JSON.parse(JSON.stringify(saved));
+  assert.equal(validateReceiptBackup(copy), true);
+  assert.deepEqual(restoreReceiptWorkspace(copy), saved);
+  assert.deepEqual(copy, saved);
+  for (const bad of [
+    null,
+    { expenses: [null], draft: {} },
+    { ...saved, expenses: [null] },
+    { ...saved, editing: 1 },
+    { ...saved, expenses: [{ ...row, total: 345.23 }] },
+    { ...saved, expenses: [{ ...row, vat: 34500 }] },
+    { ...saved, expenses: [{ ...row, date: "2026-02-30" }] },
+    { ...saved, draft: { ...saved.draft, total: 3 } },
+    { ...saved, draft: { ...saved.draft, date: "2026-02-31" } },
+    { ...saved, draft: { ...saved.draft, photo: "data:image/..." } },
+    { ...saved, extracted: { ...saved.extracted, notices: [null] } },
+    { ...saved, receiptText: "private receipt" },
+  ])
+    assert.throws(() => validateReceiptBackup(bad), /invalid receipt/);
 });
 
 // Set COGNIZ_OCR_URL to the running local preview URL to exercise the built application in Chrome.

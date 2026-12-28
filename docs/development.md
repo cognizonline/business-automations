@@ -12,6 +12,8 @@ Run `npm ci` and `npm run build` to regenerate the static site and five ZIPs. Th
 
 Run `npm test` for the rules and examples. With the local server running, `npm run review` uses Chrome for desktop and phone checks, accessibility scans, five guided exercises, downloads and offline tests. Set `COGNIZ_OCR_URL` to the loopback address before `npm test` to include a generated image scan. Use `node scripts/check-portable.mjs` for an additional offline check in Edge on Windows. Review screenshots and reports stay outside the distribution.
 
+Run `npm run review:business` with the local server running. It creates temporary browser profiles with fictional data, blocks external requests, checks the five business workflows and writes screenshots, a sample quote PDF, a fictional backup and `business-results.json` under `review/`. The exercise uses simulated AI responses and no provider accounts. Set `PORT` to the same loopback port for the server and both browser checks. The shared workspace is in `business.js`, `business.css`, `vault.js` and `templates.js`. When changing a snapshot format, update validation, restore and migration tests together.
+
 DM Sans and Lucide notices ship with each build. [Local text recognition components and licences](../assets/ocr/README.md) accompany the receipt tool. Cogniz course lessons, practice environments and account access remain on the course site.
 
 ## Publishing the playground

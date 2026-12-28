@@ -1,4 +1,4 @@
-import { age, cleanText, mountRegister, shiftDate, todaySA } from "./register.js";
+import { age, cleanText, mountRegister, registerColumns, shiftDate, todaySA } from "./register.js";
 
 const today = todaySA();
 const date = (days) => shiftDate(today, days);
@@ -264,14 +264,101 @@ export function followUp(row, lang) {
   );
 }
 
+// Keep exclusions when a later CRM export omits the corresponding flags or contacts.
+// Use only exact email/phone pairs for matching. Partial overlaps must retain the
+// previous connection to other contacts so the group remains suppressed.
+export function preserveLeadExclusions(previous, incoming) {
+  const result = incoming.slice();
+  const byKey = new Map();
+  const key = (row) => JSON.stringify([lower(row.email), normalisePhone(row.phone) || lower(row.phone)]);
+  result.forEach((row, i) => byKey.set(key(row), i));
+  const contacts = previous.map((row, i) => contact(row, i, today));
+  for (const group of groupContacts(contacts)) {
+    // A missing bridge between an email and a phone can otherwise undo a prior opt-out.
+    if (!group.some((r) => r.preference !== "unflagged" || blocked.has(r.status))) continue;
+    for (const record of group) {
+      const old = previous[record.index];
+      const flag = blocked.has(record.status) ? "hold" : record.preference;
+      const id = key(old);
+      const match = byKey.get(id);
+      if (match === undefined) {
+        byKey.set(id, result.length);
+        result.push(old);
+        continue;
+      }
+      if (flag === "unflagged") continue;
+      const row = result[match];
+      const current = contactPreference(row);
+      if (current === "hold" || blocked.has(statusKey(row.status))) continue;
+      const preference = flag === "hold" ? "yes" : "unknown";
+      result[match] = { ...row, do_not_contact: preference };
+    }
+  }
+  return result;
+}
+
+function validateLead(entry, asOf) {
+  if (!entry.name) throw Error("Enter a name for this enquiry.");
+  if (!entry.email && !entry.phone) throw Error("Enter an email or phone number.");
+  if (entry.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entry.email)) throw Error("Check the email address.");
+  if (entry.phone && !normalisePhone(entry.phone))
+    throw Error("Check the phone number. Include the country code for numbers outside South Africa.");
+  const elapsed = age(entry.last_contact, asOf);
+  if (elapsed === null || elapsed < 0) throw Error("Last contact must be on or before the review date.");
+  if (entry.next_follow_up && age(entry.next_follow_up, asOf) === null)
+    throw Error("Check the next follow-up date.");
+}
+
 export const leadSpec = {
+  label: "lead",
+  blankHint:
+    "Add one enquiry or import your leads. Include closed enquiries and opt-outs so matching contacts stay on hold.",
+  fields: [
+    ["name", "Customer name", "text", true],
+    ["enquiry", "Product or service", "text"],
+    ["email", "Customer email", "email"],
+    ["phone", "Phone number", "tel"],
+    ["last_contact", "Last contact", "date", true],
+    ["next_follow_up", "Next follow-up", "date"],
+    [
+      "status",
+      "Lead status",
+      [
+        ["open", "Open"],
+        ["quoted", "Quoted"],
+        ["won", "Won"],
+        ["lost", "Lost"],
+        ["closed", "Closed"],
+      ],
+      true,
+    ],
+    [
+      "do_not_contact",
+      "Contact preference",
+      [
+        ["unknown", "Unconfirmed · hold"],
+        ["no", "Permission confirmed"],
+        ["yes", "Do not contact"],
+      ],
+      true,
+    ],
+  ],
+  validate: validateLead,
+  prepare(entry) {
+    // A new business export with no preference information needs a human check.
+    if ([...permissionFields, ...exclusionFields].some((field) => cleanText(entry[field]))) return entry;
+    return { ...entry, do_not_contact: "unknown" };
+  },
+  protect: preserveLeadExclusions,
+  entryHint:
+    "Supply an email or a phone number. Confirm permission before following up. An opt-out on any matching record blocks the whole group.",
   id: "leads",
   title: "Enquiry register",
   draftTitle: "Follow-up draft",
   noun: "records",
   sampleCSV,
   threshold: 3,
-  required: [["name"], ["email", "phone"], ["last_contact"], ["status"]],
+  required: registerColumns.leads,
   aliases: {
     customer: "name",
     naam: "name",
